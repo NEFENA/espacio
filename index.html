@@ -162,7 +162,7 @@ function solarSystem(){
   <canvas id="solarCanvas" class="solarCanvas" role="img" aria-label="Mapa interactivo del Sol, ocho planetas y sus lunas"></canvas>
   <div class="solarTop"><b>☀️ Sistema solar</b><small>8 planetas · ${moonList.length} lunas para descubrir</small></div>
   <div class="solarControls"><button data-act="solarPlus" aria-label="Acercar">+</button><button data-act="solarMinus" aria-label="Alejar">−</button><button data-act="solarReset" aria-label="Centrar y restaurar">⌖</button><button class="solarPause" data-act="solarPlay" id="solarPlayBtn" aria-label="Pausar movimiento">Ⅱ</button></div>
-  <div class="solarHelp">☝️ Toca un planeta para conocerlo y gíralo sobre su eje con el dedo. Las órbitas son fijas. Pellizca para acercarte y usa + para llegar hasta sus lunas.</div>
+  <div class="solarHelp">☝️ Arrastra el fondo con un dedo para recorrer el sistema solar. Desliza sobre un planeta o luna para girarlo sobre su eje, sin cambiar su órbita. Pellizca para acercarte y usa + para llegar hasta sus lunas.</div>
  </div>
  <div class="solarInfo" id="solarInfo" aria-live="polite"></div>
  <p class="note">Mapa educativo: tamaños, distancias, velocidades y órbitas no están representados a escala. Se incluyen 22 lunas destacadas, no todas las conocidas.</p>`);
@@ -266,15 +266,22 @@ function createSolarMap(canvas){
   if(ptrs.size===1){const rect=canvas.getBoundingClientRect();active=hit(e.clientX-rect.left,e.clientY-rect.top);moved=false;pinch=null;}
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={dist:Math.hypot(a.x-b.x,a.y-b.y),initial:zoom};active=null;moved=true;follow=false;}
  }
- function pointerMove(e){if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId),dx=e.clientX-p.x;p.x=e.clientX;p.y=e.clientY;
+ function pointerMove(e){if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(ptrs.size>=2){const [a,b]=[...ptrs.values()];const midx=(a.x+b.x)/2,midy=(a.y+b.y)/2,dist=Math.hypot(a.x-b.x,a.y-b.y);
    if(pinch){const rect=canvas.getBoundingClientRect();setZoom(pinch.initial*(dist/Math.max(20,pinch.dist)),midx-rect.left,midy-rect.top);pinch.initial=zoom;pinch.dist=dist;}return;}
   if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>6)moved=true;
   if(!moved)return;
-  // Arrastrar un astro sólo modifica su giro sobre el eje, nunca su posición u órbita.
-  // Arrastrar el fondo no traslada el sistema solar.
+  // Si el dedo comienza sobre un planeta o luna, giramos el astro sobre su propio eje;
+  // su posición relativa al Sol y su órbita no se alteran.
   if(active?.kind==='planet')planets[active.pi].spin+=dx*.026;
   else if(active?.kind==='moon')planets[active.pi].moons[active.mi].spin+=dx*.026;
+  else {
+   // Con un solo dedo sobre el fondo, desplazar la cámara/vista del mapa.
+   // Desactivar el seguimiento para que no vuelva automáticamente al astro seleccionado.
+   follow=false;
+   panX+=dx;
+   panY+=dy;
+  }
  }
  function pointerEnd(e){const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);
   if(!ptrs.size){if(!moved&&active)pick(active);active=null;pinch=null;}
